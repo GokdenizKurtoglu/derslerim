@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Derslerim</title>
+<style>
+:root{color-scheme:light dark;--k:#2c2833;--z:#f4f1f6;--p:#fff;--c:#e9b9cd;--f:#b81f5a;--y:#a34206}
+@media(prefers-color-scheme:dark){:root{--k:#ece8f1;--z:#1e1b25;--p:#2a2631;--c:#7b4a60;--f:#f08db3;--y:#f0a469}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--z);color:var(--k);font:1rem/1.5 system-ui,"Segoe UI",sans-serif;padding:1rem}
+main{width:min(24rem,100%);background:var(--p);border:1.5px solid var(--c);border-radius:10px;padding:1.6rem 1.5rem 1.7rem}
+h1{font-size:1.5rem;margin:0 0 .3rem;letter-spacing:-.02em}
+p{margin:0 0 1rem}
+label{display:block;font-weight:600;margin-bottom:.35rem}
+input{width:100%;font:inherit;padding:.6rem .75rem;border:1.5px solid var(--c);border-radius:8px;background:var(--p);color:inherit}
+button{margin-top:.9rem;width:100%;font:inherit;font-weight:650;padding:.65rem;border:0;border-radius:999px;background:var(--k);color:var(--p);cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--f);outline-offset:2px}
+#hata{color:var(--y);margin:.8rem 0 0;font-weight:600}
+#hata:empty{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Derslerim</h1>
+<p>Bu site kilitli. Parolayı bir kez yazman yeter, bu cihaz hatırlar.</p>
+<form id="f"><label for="p">Parola</label><input id="p" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required autofocus><button>Kilidi aç</button><p id="hata" role="alert"></p></form>
+<noscript><p>Site JavaScript olmadan açılamaz.</p></noscript>
+</main>
+<script>
+const TUZ = '16283808f82f63743c2c338ba7d4d30c', TUR = 600000, KOK = location.hostname.endsWith('.github.io') ? '/' + location.pathname.split('/')[1] + '/' : '/';
+const f = document.getElementById('f'), p = document.getElementById('p'), h = document.getElementById('hata'), d = f.querySelector('button'), yazi = new TextEncoder();
+const bayt = s => Uint8Array.from(s.match(/../g), x => parseInt(x, 16));
+const depo = (kip, is) => new Promise((t, x) => { const r = indexedDB.open('derslerim-kilit', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onerror = () => x(r.error); r.onsuccess = () => { const q = is(r.result.transaction('a', kip).objectStore('a')); q.onsuccess = () => t(q.result); q.onerror = () => x(q.error); }; });
+async function anahtarla(parola) {
+  const ham = await crypto.subtle.importKey('raw', yazi.encode(parola.normalize('NFC').replace(/[\s-]+/g, '').toLowerCase()), 'PBKDF2', false, ['deriveBits']);
+  const b = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bayt(TUZ), iterations: TUR }, ham, 512));
+  return { aes: await crypto.subtle.importKey('raw', b.subarray(0, 32), 'AES-GCM', false, ['decrypt']), mac: await crypto.subtle.importKey('raw', b.subarray(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']) };
+}
+async function dogruMu(a) {
+  const ad = [...new Uint8Array(await crypto.subtle.sign('HMAC', a.mac, yazi.encode('ad:deneme')))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  const y = await fetch(`${KOK}k/${ad.slice(0, 2)}/${ad.slice(2)}`); if (y.status === 404) return false; if (!y.ok) throw new Error('ağ'); return true;
+}
+async function baslat() { // aracıyı kur, denetimi aldıktan sonra istenen sayfayı yeniden iste
+  const r = await navigator.serviceWorker.register(KOK + 'sw.js', { scope: KOK }); await navigator.serviceWorker.ready; (r.active || r.waiting)?.postMessage('yenile');
+  if (!navigator.serviceWorker.controller) await new Promise(t => { navigator.serviceWorker.addEventListener('controllerchange', t, { once: true }); setTimeout(t, 3000); });
+  const n = +(sessionStorage.kilit || 0); sessionStorage.kilit = n + 1; if (n > 3) { sessionStorage.kilit = 0; h.textContent = 'Tarayıcı siteyi açamadı. Gizli pencere kullanıyorsan normal pencerede dene.'; return; }
+  if (/\/(giris\.html|kilitle)$/.test(location.pathname)) location.replace(KOK); else location.reload();
+}
+f.addEventListener('submit', async e => {
+  e.preventDefault(); h.textContent = ''; d.disabled = true; d.textContent = 'Açılıyor…';
+  try {
+    if (!('serviceWorker' in navigator) || !crypto.subtle) throw new Error('destek');
+    const a = await anahtarla(p.value);
+    if (!await dogruMu(a)) h.textContent = 'Parola yanlış. Yeniden dene.';
+    else { await depo('readwrite', s => s.put(a, 'anahtar')); sessionStorage.kilit = 0; await baslat(); return; }
+  } catch (x) { h.textContent = x.message === 'destek' ? 'Bu tarayıcı siteyi açamıyor. Güncel Chrome, Edge, Safari ya da Firefox kullan.' : 'Siteye ulaşılamadı. Bağlantını denetleyip yeniden dene.'; }
+  d.disabled = false; d.textContent = 'Kilidi aç'; p.select();
+});
+// Anahtar bu cihazda varsa (örneğin Ctrl+F5 aracıyı atladıysa) parola sormadan sürdür
+if ('serviceWorker' in navigator) depo('readonly', s => s.get('anahtar')).then(async a => { if (a && await dogruMu(a)) baslat(); }).catch(() => { });
+</script>
+</body>
+</html>
