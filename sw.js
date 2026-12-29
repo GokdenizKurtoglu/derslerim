@@ -31,6 +31,6 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', e => { if (e.data === 'yenile') anahtar = null; });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(KOK)) return;
-  const yol = decodeURIComponent(u.pathname.slice(KOK.length)); if (yol.startsWith('k/') || yol === 'sw.js' || yol === 'giris.html' || yol === 'robots.txt') return;
+  const yol = decodeURIComponent(u.pathname.slice(KOK.length)); if (yol.startsWith('k/') || yol.startsWith('muzik/') || yol === 'sw.js' || yol === 'giris.html' || yol === 'robots.txt') return;
   e.respondWith(yanit(yol, e.request.mode === 'navigate').catch(() => new Response('<!doctype html><meta charset="utf-8"><title>Bağlantı yok</title><p style="font:1rem system-ui;margin:3rem">Sayfa indirilemedi. İnternet bağlantını denetleyip yeniden dene.</p>', { status: 503, headers: { 'Content-Type': TUR.html } })));
 });
