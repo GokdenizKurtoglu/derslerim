@@ -1,7 +1,7 @@
 // Şifreli siteyi tarayıcının içinde açan aracı. Sunucuda yalnızca k/ altındaki şifreli dosyalar durur;
 // anahtar bu cihazın IndexedDB'sinde, dışarı aktarılamaz biçimde tutulur.
 const KOK = new URL(self.registration.scope).pathname, yazi = new TextEncoder();
-const TUR = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2', pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', txt: 'text/plain; charset=utf-8', json: 'application/json' };
+const TUR = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2', pdf: 'application/pdf', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', txt: 'text/plain; charset=utf-8', json: 'application/json' };
 const db = () => new Promise((t, h) => { const r = indexedDB.open('derslerim-kilit', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => t(r.result); r.onerror = () => h(r.error); });
 const depo = async (kip, is) => { const d = await db(); try { return await new Promise((t, h) => { const r = is(d.transaction('a', kip).objectStore('a')); r.onsuccess = () => t(r.result); r.onerror = () => h(r.error); }); } finally { d.close(); } };
 let anahtar;
@@ -31,6 +31,6 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', e => { if (e.data === 'yenile') anahtar = null; });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(KOK)) return;
-  const yol = decodeURIComponent(u.pathname.slice(KOK.length)); if (yol.startsWith('k/') || yol.startsWith('muzik/') || yol === 'sw.js' || yol === 'giris.html' || yol === 'robots.txt') return;
+  const yol = decodeURIComponent(u.pathname.slice(KOK.length)); if (yol.startsWith('k/') || yol.startsWith('muzik/') || yol === 'sw.js' || yol === 'kapi.js' || yol === 'giris.html' || yol === 'robots.txt') return;
   e.respondWith(yanit(yol, e.request.mode === 'navigate').catch(() => new Response('<!doctype html><meta charset="utf-8"><title>Bağlantı yok</title><p style="font:1rem system-ui;margin:3rem">Sayfa indirilemedi. İnternet bağlantını denetleyip yeniden dene.</p>', { status: 503, headers: { 'Content-Type': TUR.html } })));
 });
